@@ -11,7 +11,8 @@
 </p>
 
 <p align="center"><sub>
-  Unzip and move <code>archi.app</code> to Applications, or run <code>archi.exe</code>.
+  Unzip and move <code>archi.app</code> to Applications, or run <code>archi.exe</code>
+  (68&nbsp;MB, self-contained &mdash; nothing to install first).
   Neither is signed by a registered developer, so the first launch needs
   Control-click &rarr; Open on macOS, or <i>More info</i> &rarr; <i>Run anyway</i> on Windows.
 </sub></p>
@@ -79,15 +80,17 @@ elevation (`asInvoker` in `app.manifest`), and no keyboard hook. The hotkey uses
 equivalents of the two permission-free calls the macOS build relies on. The
 queue lives in `%APPDATA%\archi\queue.json`.
 
-**The .exe is built by CI and committed to `dist/`**, so the download link at
-the top of this page always points at the binary for the current source. The
-*Windows build* workflow runs on every push to `main` and can also be run by
-hand from the Actions tab. To build it yourself on a Windows machine:
+`dist/archi.exe` is self-contained: it carries the .NET runtime, so there is no
+prerequisite to install. That is what makes it 68 MB. It is built with
+`windows/build.sh`, which works from macOS or Linux too, since the .NET SDK
+cross-builds for Windows:
 
-```powershell
-cd windows
-dotnet publish archi.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o publish
+```sh
+./windows/build.sh
 ```
+
+CI checks that it still compiles on every push that touches `windows/`, and
+pushing a `v*` tag attaches the exe to a release.
 
 ## Why it is built this way
 
