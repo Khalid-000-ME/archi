@@ -18,8 +18,8 @@ final class Nudge: NSPanel {
     static let speakFor: TimeInterval = 4.5
     /// How long it stays once you are back at the machine.
     static let visibleFor: TimeInterval = 5.0
-    /// One bloom sequence: three blinks.
-    static let blinkFor: TimeInterval = 0.85 * 3
+    /// One glow sequence: three swells.
+    static let blinkFor: TimeInterval = 0.55 * 2 * 3
     /// Below this many seconds since your last keypress or mouse move, you
     /// count as present.
     static let presentWithin: TimeInterval = 3
@@ -304,29 +304,23 @@ private final class BubbleView: NSView {
 
 // MARK: - The mark
 
-/// archi's mark, blinking in hard steps.
+/// archi's mark, which glows when the reminder speaks up.
 ///
-/// The steps are sampled from a stuttering bloom: it does not glide between
-/// sizes, it jumps, and the jumping is what catches your eye. At rest it simply
-/// sits there at full size.
+/// At rest it simply sits there: a marker that something is open, not something
+/// moving in the corner of your eye. On the beat a warm halo swells out from
+/// behind the tile three times and fades away again.
 private final class MarkView: NSView {
 
     var onClick: () -> Void = {}
 
+    private let halo = CALayer()
     private let tile = CALayer()
 
-    private static let cycle: CFTimeInterval = 0.85
-    /// How many times it blinks each time the reminder speaks up.
-    private static let bursts = 3
-
-    /// The sizes it snaps through: hold, draw in, a beat small, then back out.
-    private static let steps: [Double] = [
-        1.00, 1.00,
-        0.94, 0.87, 0.80, 0.74, 0.69, 0.66,
-        0.64, 0.64,
-        0.76, 0.88, 0.96,
-        1.00, 1.00,
-    ]
+    /// One swell out and back.
+    private static let pulse: CFTimeInterval = 0.55
+    private static let swells = 3
+    private static let restRadius: CGFloat = 7
+    private static let glowRadius: CGFloat = 22
 
     init(side: CGFloat) {
         super.init(frame: NSRect(x: 0, y: 0, width: side, height: side))
@@ -335,46 +329,56 @@ private final class MarkView: NSView {
 
         let mark = Nudge.disc
         let centre = CGPoint(x: side / 2, y: side / 2)
+        let corner = mark * (112.0 / 512.0)   // the logo's own corner radius
 
-        // The tile sits inside the window with room to spare, so its shadow is
-        // never clipped into a square.
+        // The glow is a shadow cast by a shape the tile then covers exactly, so
+        // all you ever see of this layer is the light around the edges.
+        halo.backgroundColor = ArchiMark.tile.cgColor
+        halo.cornerRadius = corner
+        halo.bounds = CGRect(x: 0, y: 0, width: mark, height: mark)
+        halo.anchorPoint = CGPoint(x: 0.5, y: 0.5)
+        halo.position = centre
+        halo.shadowColor = ArchiMark.bow.cgColor
+        halo.shadowOffset = .zero
+        halo.shadowRadius = Self.restRadius
+        halo.shadowOpacity = 0          // dark and quiet until the beat
+        halo.masksToBounds = false
+        layer?.addSublayer(halo)
+
         tile.contents = ArchiMark.image(side: mark)
-        tile.bounds = CGRect(x: 0, y: 0, width: mark, height: mark)
+        tile.bounds = halo.bounds
         tile.anchorPoint = CGPoint(x: 0.5, y: 0.5)
         tile.position = centre
-        tile.shadowColor = NSColor.black.cgColor
-        tile.shadowOpacity = 0.3
-        tile.shadowRadius = 7
-        tile.shadowOffset = CGSize(width: 0, height: -2)
         tile.masksToBounds = false
         layer?.addSublayer(tile)
     }
 
     required init?(coder: NSCoder) { nil }
 
-    /// At rest the mark simply sits there. It is a marker that something is
-    /// open, not something that moves in the corner of your eye all day.
-    func start() {
-        stop()
-    }
+    func start() { stop() }
 
     func stop() {
+        halo.removeAllAnimations()
         tile.removeAllAnimations()
     }
 
-    /// The beat: blink a few times, then settle back to being still.
+    /// The beat: glow three times, then go quiet again.
     func emphasize() {
         guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
-        tile.add(Self.blink(), forKey: "blink")
+        halo.add(Self.swell(keyPath: "shadowOpacity", from: 0, to: 0.95), forKey: "glow")
+        halo.add(Self.swell(keyPath: "shadowRadius", from: Self.restRadius, to: Self.glowRadius), forKey: "spread")
     }
 
-    private static func blink() -> CAKeyframeAnimation {
-        let a = CAKeyframeAnimation(keyPath: "transform.scale")
-        a.values = steps
-        a.calculationMode = .discrete   // snap between steps, never glide
-        a.duration = cycle
-        a.repeatCount = Float(bursts)
-        // Removed when it finishes, so the mark returns to sitting still.
+    /// Out and back, three times, easing at both ends so the light breathes
+    /// rather than flicks.
+    private static func swell(keyPath: String, from: CGFloat, to: CGFloat) -> CABasicAnimation {
+        let a = CABasicAnimation(keyPath: keyPath)
+        a.fromValue = from
+        a.toValue = to
+        a.duration = pulse
+        a.autoreverses = true
+        a.repeatCount = Float(swells)
+        a.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
         a.isRemovedOnCompletion = true
         return a
     }
