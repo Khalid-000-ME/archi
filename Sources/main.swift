@@ -193,7 +193,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func cameBack(_ note: Notification?) {
         guard Prefs.reminderEnabled, panel?.isVisible == false, !store.tasks.isEmpty else { return }
         if nudge?.isVisible == true {
-            nudge?.bloomAgain()
+            nudge?.announceAgain()
         } else {
             // Nothing was on screen while you were gone: remind you now.
             fireReminder()

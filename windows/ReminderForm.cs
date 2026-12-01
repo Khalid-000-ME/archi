@@ -5,37 +5,24 @@ namespace Archi;
 /// The reminder: archi's own mark at the right edge, with the newest task
 /// beside it.
 ///
-/// Off screen by default. On the beat it appears, glows three times, says the
-/// task, then waits until you are actually at the machine before fading.
+/// Off screen by default. On the beat it appears, says the task, then waits
+/// until you are actually at the machine before fading.
 internal sealed class ReminderForm : Form
 {
     public const int Tile = 52;
-    /// Much larger than the tile: a window cannot draw outside its own frame,
-    /// so the glow needs this transparent margin to spread into.
-    public const int Box = 124;
+    /// Larger than the tile: a window cannot draw outside its own frame, so the
+    /// mark's edges need a transparent margin around them.
+    public const int Box = 84;
     public const int PanelWidth = 330;  // room to the left for the task text
 
-    private const double Cycle = 1.1;   // one swell out and back
-    private const int Bursts = 3;
+    private const double SettleFor = 0.6;    // a moment after appearing
     private const double VisibleFor = 5.0;   // seconds of your presence before fading
     private const double PresentWithin = 3;  // idle below this means you are here
     private const double AwayAfter = 30;     // away longer than this earns a fresh bloom
 
-    /// How bright the halo is through one swell: out, and back again.
-    private static readonly double[] Steps =
-    {
-        0.00, 0.18, 0.42, 0.68, 0.88, 0.97, 1.00, 0.97,
-        0.88, 0.68, 0.42, 0.18, 0.06, 0.00, 0.00,
-    };
 
-    private const float RestSpread = 5f;
-    private const float GlowSpread = 20f;
-
-    private readonly System.Windows.Forms.Timer _frames = new() { Interval = (int)(Cycle * 1000 / Steps.Length) };
     private readonly System.Windows.Forms.Timer _presence = new() { Interval = 500 };
 
-    private int _frame;
-    private int _burstsLeft;
     private string? _task;
     private DateTime _earliestFade = DateTime.MinValue;
     private double _presentFor;
@@ -52,13 +39,6 @@ internal sealed class ReminderForm : Form
         Size = new Size(PanelWidth, Box);
         Visible = false;
 
-        _frames.Tick += (_, _) =>
-        {
-            _frame++;
-            if (_frame >= Steps.Length * _burstsLeft) { _frames.Stop(); _frame = 0; }
-            Render();
-        };
-
         _presence.Tick += (_, _) => CheckPresence();
         Click += (_, _) => Clicked?.Invoke();
     }
@@ -70,28 +50,26 @@ internal sealed class ReminderForm : Form
         Reposition();
         if (!Visible) Show();
         Render();
-        Glow();
+        Announce();
         _presentFor = 0;
         _wasAway = false;
         _presence.Start();
     }
 
-    /// You came back: glow again, and start the wait from scratch, so you never
-    /// catch it halfway through fading.
-    public void GlowAgain()
+    /// You came back: say it again, and start the wait from scratch, so you
+    /// never catch it halfway through fading.
+    public void AnnounceAgain()
     {
         if (!Visible) return;
-        Glow();
+        Announce();
         _wasAway = false;
     }
 
-    private void Glow()
+    /// Show the task, and hold for a moment before the wait can start running.
+    private void Announce()
     {
-        _frame = 0;
-        _burstsLeft = Bursts;
-        _earliestFade = DateTime.UtcNow.AddSeconds(Cycle * Bursts);
+        _earliestFade = DateTime.UtcNow.AddSeconds(SettleFor);
         _presentFor = 0;
-        _frames.Start();
         Render();
     }
 
@@ -103,7 +81,7 @@ internal sealed class ReminderForm : Form
 
         var idle = Native.IdleSeconds();
         if (idle > AwayAfter) { _wasAway = true; _presentFor = 0; return; }
-        if (_wasAway) { _wasAway = false; GlowAgain(); return; }
+        if (_wasAway) { _wasAway = false; AnnounceAgain(); return; }
         if (idle > PresentWithin) return;
 
         _presentFor += _presence.Interval / 1000.0;
@@ -113,7 +91,6 @@ internal sealed class ReminderForm : Form
     public void Dismiss()
     {
         _presence.Stop();
-        _frames.Stop();
         if (Visible) Hide();
     }
 
@@ -149,10 +126,7 @@ internal sealed class ReminderForm : Form
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.Clear(Color.Transparent);
 
-            var glow = _frames.Enabled ? Steps[_frame % Steps.Length] : 0;
             var box = new RectangleF(PanelWidth - Box + (Box - Tile) / 2f, (Box - Tile) / 2f, Tile, Tile);
-
-            if (glow > 0.01) DrawGlow(g, box, glow);
             DrawMark(g, box);
 
             if (!string.IsNullOrEmpty(_task))
@@ -197,28 +171,6 @@ internal sealed class ReminderForm : Form
                 Native.DeleteObject(hBitmap);
             }
             Native.DeleteDC(memDc);
-        }
-    }
-
-    /// GDI+ has no blur, so the halo is drawn as a stack of rounded rectangles
-    /// spreading outward, each fainter than the last.
-    private static void DrawGlow(Graphics g, RectangleF box, double strength)
-    {
-        var spread = RestSpread + (GlowSpread - RestSpread) * (float)strength;
-        const int rings = 14;
-
-        for (var i = rings; i >= 1; i--)
-        {
-            var t = i / (float)rings;
-            var grow = spread * t;
-            // Fades off with the square of the distance, the way light does.
-            var alpha = (int)(70 * strength * (1 - t) * (1 - t));
-            if (alpha <= 0) continue;
-
-            var rect = RectangleF.Inflate(box, grow, grow);
-            using var brush = new SolidBrush(Color.FromArgb(alpha, Theme.Bow));
-            using var path = Rounded(rect, rect.Width * (112f / 512f));
-            g.FillPath(brush, path);
         }
     }
 
@@ -300,7 +252,7 @@ internal sealed class ReminderForm : Form
 
     protected override void Dispose(bool disposing)
     {
-        if (disposing) { _frames.Dispose(); _presence.Dispose(); }
+        if (disposing) { _presence.Dispose(); }
         base.Dispose(disposing);
     }
 }

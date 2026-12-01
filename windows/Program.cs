@@ -186,7 +186,7 @@ internal sealed class Archi : Form
     private void CameBack()
     {
         if (!Prefs.ReminderEnabled || _queue.Visible || _store.NewestText is null) return;
-        if (_reminder.Visible) _reminder.GlowAgain(); else FireReminder();
+        if (_reminder.Visible) _reminder.AnnounceAgain(); else FireReminder();
     }
 
     /// Takes the reminder away the moment it stops being true.

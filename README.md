@@ -35,13 +35,13 @@ put it away.
 
 Nothing sits on your screen between reminders. Every 5 minutes, if the queue
 still has something in it and the panel is tucked away, archi's mark appears on the
-right edge, glows three times, shows the newest task beside it, and then waits
-for you before fading.
+right edge with the newest task beside it, and then waits for you before
+fading.
 
 The countdown to fade runs only while you are actually at the machine, so a
 reminder is never spent on an empty chair. Step away and it holds; come back,
-or wake the screen, and it glows three times again before starting the five
-second wait. archi reads one number for this — seconds since the last input
+or wake the screen, and it says the task again before starting the five second
+wait. archi reads one number for this — seconds since the last input
 anywhere on the machine — which needs no permission and says nothing about
 what you typed, only whether someone is there. Click it to bring the queue back. Turn it off
 with **Remind me while tasks are open** in the menu bar menu; the setting is
@@ -72,7 +72,7 @@ System Settings → General → Login Items → add it. It has no Dock icon.
 ## Windows
 
 `windows/` is the same app in C# (.NET 8, WinForms): same queue, same Alt+Space
-and Alt+Shift+Space, same reminder with the same glow, and the same
+and Alt+Shift+Space, the same reminder, and the same
 refusals — no network code, no installer or service, no registry writes, no
 elevation (`asInvoker` in `app.manifest`), and no keyboard hook. The hotkey uses
 `RegisterHotKey` and presence uses `GetLastInputInfo`, which are the Windows
