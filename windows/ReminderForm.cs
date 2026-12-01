@@ -10,7 +10,9 @@ namespace Archi;
 internal sealed class ReminderForm : Form
 {
     public const int Tile = 52;
-    public const int Box = 74;          // room around the tile for its shadow
+    /// Much larger than the tile: a window cannot draw outside its own frame,
+    /// so the glow needs this transparent margin to spread into.
+    public const int Box = 124;
     public const int PanelWidth = 330;  // room to the left for the task text
 
     private const double Cycle = 1.1;   // one swell out and back
@@ -48,16 +50,13 @@ internal sealed class ReminderForm : Form
         TopMost = true;
         StartPosition = FormStartPosition.Manual;
         Size = new Size(PanelWidth, Box);
-        BackColor = Color.Magenta;
-        TransparencyKey = Color.Magenta;   // everything unpainted is click-through
-        DoubleBuffered = true;
         Visible = false;
 
         _frames.Tick += (_, _) =>
         {
             _frame++;
             if (_frame >= Steps.Length * _burstsLeft) { _frames.Stop(); _frame = 0; }
-            Invalidate();
+            Render();
         };
 
         _presence.Tick += (_, _) => CheckPresence();
@@ -70,6 +69,7 @@ internal sealed class ReminderForm : Form
         _task = task;
         Reposition();
         if (!Visible) Show();
+        Render();
         Glow();
         _presentFor = 0;
         _wasAway = false;
@@ -92,7 +92,7 @@ internal sealed class ReminderForm : Form
         _earliestFade = DateTime.UtcNow.AddSeconds(Cycle * Bursts);
         _presentFor = 0;
         _frames.Start();
-        Invalidate();
+        Render();
     }
 
     /// Counts only the seconds you are actually present. While you are away the
@@ -123,23 +123,80 @@ internal sealed class ReminderForm : Form
         var padding = (Box - Tile) / 2;
         Location = new Point(area.Right - PanelWidth + padding - 16,
                              area.Top + (area.Height - Box) / 2);
+        Render();
     }
 
-    protected override void OnPaint(PaintEventArgs e)
+    /// A layered window with true per-pixel alpha, so the glow fades into the
+    /// desktop instead of against a background colour. Fully transparent
+    /// pixels also pass clicks through on their own.
+    protected override CreateParams CreateParams
     {
-        var g = e.Graphics;
-        g.SmoothingMode = SmoothingMode.AntiAlias;
-        g.Clear(TransparencyKey);
-
-        var glow = _frames.Enabled ? Steps[_frame % Steps.Length] : 0;
-        var box = new RectangleF(PanelWidth - Box + (Box - Tile) / 2f, (Box - Tile) / 2f, Tile, Tile);
-
-        if (glow > 0.01) DrawGlow(g, box, glow);
-        DrawMark(g, box);
-
-        if (!string.IsNullOrEmpty(_task))
+        get
         {
-            DrawTask(g, new Rectangle(PanelWidth - Box + (Box - Tile) / 2, (Box - Tile) / 2, Tile, Tile));
+            var cp = base.CreateParams;
+            cp.ExStyle |= Native.WS_EX_LAYERED | Native.WS_EX_TOOLWINDOW | Native.WS_EX_NOACTIVATE;
+            return cp;
+        }
+    }
+
+    private void Render()
+    {
+        if (!Visible) return;
+
+        using var bitmap = new Bitmap(PanelWidth, Box, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+        using (var g = Graphics.FromImage(bitmap))
+        {
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.Clear(Color.Transparent);
+
+            var glow = _frames.Enabled ? Steps[_frame % Steps.Length] : 0;
+            var box = new RectangleF(PanelWidth - Box + (Box - Tile) / 2f, (Box - Tile) / 2f, Tile, Tile);
+
+            if (glow > 0.01) DrawGlow(g, box, glow);
+            DrawMark(g, box);
+
+            if (!string.IsNullOrEmpty(_task))
+            {
+                DrawTask(g, Rectangle.Round(box));
+            }
+        }
+
+        PushToScreen(bitmap);
+    }
+
+    private void PushToScreen(Bitmap bitmap)
+    {
+        var screenDc = Native.GetDC(IntPtr.Zero);
+        var memDc = Native.CreateCompatibleDC(screenDc);
+        var hBitmap = IntPtr.Zero;
+        var oldBitmap = IntPtr.Zero;
+        try
+        {
+            hBitmap = bitmap.GetHbitmap(Color.FromArgb(0));
+            oldBitmap = Native.SelectObject(memDc, hBitmap);
+
+            var size = new Native.SIZE { Cx = bitmap.Width, Cy = bitmap.Height };
+            var source = new Native.POINT { X = 0, Y = 0 };
+            var blend = new Native.BLENDFUNCTION
+            {
+                BlendOp = Native.AC_SRC_OVER,
+                BlendFlags = 0,
+                SourceConstantAlpha = 255,
+                AlphaFormat = Native.AC_SRC_ALPHA,
+            };
+
+            Native.UpdateLayeredWindow(Handle, screenDc, IntPtr.Zero, ref size,
+                                       memDc, ref source, 0, ref blend, Native.ULW_ALPHA);
+        }
+        finally
+        {
+            Native.ReleaseDC(IntPtr.Zero, screenDc);
+            if (hBitmap != IntPtr.Zero)
+            {
+                Native.SelectObject(memDc, oldBitmap);
+                Native.DeleteObject(hBitmap);
+            }
+            Native.DeleteDC(memDc);
         }
     }
 

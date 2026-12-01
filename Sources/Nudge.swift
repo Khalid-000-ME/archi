@@ -26,10 +26,10 @@ final class Nudge: NSPanel {
     /// Away for longer than this, and coming back earns a fresh bloom.
     static let awayAfter: TimeInterval = 30
 
-    /// The mark's box is larger than the disc on purpose: the disc has a drop
-    /// shadow, and a shadow that reaches the window's edge gets clipped there,
-    /// which shows up as a faint square around the mark.
-    static let size: CGFloat = 74
+    /// The mark's box is much larger than the mark on purpose. A window cannot
+    /// draw outside its own frame, so the glow needs that transparent margin to
+    /// spread into; too little and the light is sliced off square at the edge.
+    static let size: CGFloat = 124
     static let disc: CGFloat = 52
     /// Room to the left of the mark for the task text.
     static let width: CGFloat = 330
