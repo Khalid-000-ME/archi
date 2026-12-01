@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="archi">
+  <title>archi</title>
+  <rect width="512" height="512" rx="112" ry="112" fill="#0A0A0B"/>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M128 396 L256 116 L384 396" stroke="#F5F3EF" stroke-width="40"/>
+    <path d="M178 310 Q256 356 334 310" stroke="#D97757" stroke-width="34"/>
+  </g>
+</svg>

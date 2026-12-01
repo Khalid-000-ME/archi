@@ -1,0 +1,6 @@
+build/
+windows/bin/
+windows/obj/
+windows/publish/
+.DS_Store
+claude animation.mp4
