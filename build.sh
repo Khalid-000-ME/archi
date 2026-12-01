@@ -29,6 +29,12 @@ codesign --force --sign - \
   "$APP"
 
 codesign --verify --strict --verbose=2 "$APP"
+# Refresh the downloadable copy in dist/, so the README's link always points
+# at the current build.
+mkdir -p dist
+rm -f dist/archi-macos.zip
+ditto -c -k --sequesterRsrc --keepParent "$APP" dist/archi-macos.zip
+
 echo
 echo "Built $(cd build && pwd)/archi.app"
 du -sh "$APP"

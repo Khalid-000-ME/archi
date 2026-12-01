@@ -1,4 +1,22 @@
-# Archi
+<p align="center">
+  <img src="assets/archi-logo.png" width="112" alt="archi">
+</p>
+
+<h1 align="center">archi</h1>
+
+<p align="center">
+  <a href="dist/archi-macos.zip?raw=1"><b>Download for macOS</b></a>
+  &nbsp;·&nbsp;
+  <a href="dist/archi.exe?raw=1"><b>Download for Windows</b></a>
+</p>
+
+<p align="center"><sub>
+  Unzip and move <code>archi.app</code> to Applications, or run <code>archi.exe</code>.
+  Neither is signed by a registered developer, so the first launch needs
+  Control-click &rarr; Open on macOS, or <i>More info</i> &rarr; <i>Run anyway</i> on Windows.
+</sub></p>
+
+---
 
 A tiny queue for the things you were about to lose. One shortcut opens it on the
 right edge of whichever screen your mouse is on; newest task sits on top; ✕
@@ -61,10 +79,10 @@ elevation (`asInvoker` in `app.manifest`), and no keyboard hook. The hotkey uses
 equivalents of the two permission-free calls the macOS build relies on. The
 queue lives in `%APPDATA%\archi\queue.json`.
 
-**The .exe is built by CI, not committed.** Push to `main` or run the *Windows
-build* workflow from the Actions tab and download `archi-windows-x64`; tagging
-`v*` attaches `archi.exe` to a release. To build it yourself on a Windows
-machine:
+**The .exe is built by CI and committed to `dist/`**, so the download link at
+the top of this page always points at the binary for the current source. The
+*Windows build* workflow runs on every push to `main` and can also be run by
+hand from the Actions tab. To build it yourself on a Windows machine:
 
 ```powershell
 cd windows
