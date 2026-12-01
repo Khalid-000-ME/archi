@@ -10,7 +10,8 @@ internal static class Theme
     public static readonly Color Ink = Color.FromArgb(0xEC, 0xEA, 0xF0);
     public static readonly Color Mute = Color.FromArgb(0x90, 0x8C, 0xA0);
     public static readonly Color Accent = Color.FromArgb(0xFF, 0x7D, 0x5C);
-    public static readonly Color Claude = Color.FromArgb(0xD9, 0x77, 0x57);
+    /// The bow in archi's mark.
+    public static readonly Color Bow = Color.FromArgb(0xD9, 0x77, 0x57);
 
     public const int Width = 320;
 

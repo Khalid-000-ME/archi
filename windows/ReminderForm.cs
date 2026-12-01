@@ -2,15 +2,15 @@ using System.Drawing.Drawing2D;
 
 namespace Archi;
 
-/// The reminder: the Claude mark on a white disc at the right edge, with the
-/// newest task beside it.
+/// The reminder: archi's own mark at the right edge, with the newest task
+/// beside it.
 ///
 /// Off screen by default. On the beat it appears, blinks three times, says the
 /// task, then waits until you are actually at the machine before fading.
 internal sealed class ReminderForm : Form
 {
-    public const int Disc = 52;
-    public const int Box = 74;          // room around the disc for its shadow
+    public const int Tile = 52;
+    public const int Box = 74;          // room around the tile for its shadow
     public const int PanelWidth = 330;  // room to the left for the task text
 
     private const double Cycle = 0.85;  // one bloom
@@ -19,12 +19,12 @@ internal sealed class ReminderForm : Form
     private const double PresentWithin = 3;  // idle below this means you are here
     private const double AwayAfter = 30;     // away longer than this earns a fresh bloom
 
-    /// The sizes the mark snaps through. The real animation does not
-    /// interpolate: it jumps from size to size, and that is the stutter.
+    /// The sizes the mark snaps through. It does not interpolate: it jumps from
+    /// size to size, and the jumping is what catches your eye.
     private static readonly double[] Steps =
     {
-        1.00, 1.00, 0.86, 0.70, 0.55, 0.42, 0.30, 0.22,
-        0.16, 0.16, 0.40, 0.68, 0.90, 1.00, 1.00,
+        1.00, 1.00, 0.94, 0.87, 0.80, 0.74, 0.69, 0.66,
+        0.64, 0.64, 0.76, 0.88, 0.96, 1.00, 1.00,
     };
 
     private readonly System.Windows.Forms.Timer _frames = new() { Interval = (int)(Cycle * 1000 / Steps.Length) };
@@ -118,7 +118,7 @@ internal sealed class ReminderForm : Form
     public void Reposition()
     {
         var area = Screen.FromPoint(Cursor.Position).WorkingArea;
-        var padding = (Box - Disc) / 2;
+        var padding = (Box - Tile) / 2;
         Location = new Point(area.Right - PanelWidth + padding - 16,
                              area.Top + (area.Height - Box) / 2);
     }
@@ -130,41 +130,60 @@ internal sealed class ReminderForm : Form
         g.Clear(TransparencyKey);
 
         var scale = Steps[_frame % Steps.Length];
-        var discRect = new Rectangle(PanelWidth - Box + (Box - Disc) / 2, (Box - Disc) / 2, Disc, Disc);
+        var side = (float)(Tile * scale);
+        var centre = new PointF(PanelWidth - Box + Box / 2f, Box / 2f);
+        var box = new RectangleF(centre.X - side / 2, centre.Y - side / 2, side, side);
 
-        using (var white = new SolidBrush(Color.White)) g.FillEllipse(white, discRect);
+        DrawMark(g, box);
 
-        var centre = new PointF(discRect.X + Disc / 2f, discRect.Y + Disc / 2f);
-        using var ink = new SolidBrush(Theme.Claude);
-
-        // The dot the rays retract into: it shrinks far less than the mark.
-        var markSide = Disc * 0.66f;
-        var coreScale = 0.72 + 0.28 * ((scale - 0.16) / 0.84);
-        var coreR = (float)(markSide * 0.12 * coreScale);
-        g.FillEllipse(ink, centre.X - coreR, centre.Y - coreR, coreR * 2, coreR * 2);
-
-        // The mark itself, scaled about its centre.
-        var size = (float)(markSide * scale);
-        using var path = new GraphicsPath(FillMode.Winding);
-        foreach (var sub in ClaudeMark.Subpaths)
+        if (!string.IsNullOrEmpty(_task))
         {
-            var pts = new PointF[sub.Length / 2];
-            for (var i = 0; i < pts.Length; i++)
-            {
-                pts[i] = new PointF(
-                    centre.X + (sub[i * 2] / ClaudeMark.Grid - 0.5f) * size,
-                    centre.Y + (sub[i * 2 + 1] / ClaudeMark.Grid - 0.5f) * size);
-            }
-            if (pts.Length > 2) path.AddPolygon(pts);
+            DrawTask(g, new Rectangle(PanelWidth - Box + (Box - Tile) / 2, (Box - Tile) / 2, Tile, Tile));
         }
-        g.FillPath(ink, path);
+    }
 
-        if (string.IsNullOrEmpty(_task)) return;
-        DrawTask(g, discRect);
+    /// archi's mark: the "A" on its black tile, same geometry as
+    /// assets/archi-logo.svg on a 512 grid.
+    private static void DrawMark(Graphics g, RectangleF box)
+    {
+        var unit = box.Width / 512f;
+        PointF P(float x, float y) => new(box.X + x * unit, box.Y + y * unit);
+
+        var radius = 112 * unit;
+        using (var tile = new GraphicsPath())
+        {
+            tile.AddArc(box.X, box.Y, radius, radius, 180, 90);
+            tile.AddArc(box.Right - radius, box.Y, radius, radius, 270, 90);
+            tile.AddArc(box.Right - radius, box.Bottom - radius, radius, radius, 0, 90);
+            tile.AddArc(box.X, box.Bottom - radius, radius, radius, 90, 90);
+            tile.CloseFigure();
+            using var black = new SolidBrush(Color.FromArgb(0x0A, 0x0A, 0x0B));
+            g.FillPath(black, tile);
+        }
+
+        using var ink = new Pen(Color.FromArgb(0xF5, 0xF3, 0xEF), 40 * unit)
+        {
+            StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round,
+        };
+        g.DrawLines(ink, new[] { P(128, 396), P(256, 116), P(384, 396) });
+
+        // The crossbar is a shallow bow hanging from its ends.
+        using var bow = new Pen(Theme.Bow, 34 * unit)
+        {
+            StartCap = LineCap.Round, EndCap = LineCap.Round,
+        };
+        var a = P(178, 310);
+        var c = P(256, 356);
+        var b = P(334, 310);
+        // A quadratic bow written as the cubic GDI+ wants.
+        g.DrawBezier(bow, a,
+            new PointF(a.X + 2f / 3f * (c.X - a.X), a.Y + 2f / 3f * (c.Y - a.Y)),
+            new PointF(b.X + 2f / 3f * (c.X - b.X), b.Y + 2f / 3f * (c.Y - b.Y)),
+            b);
     }
 
     /// A white pill carrying the task the reminder is about.
-    private void DrawTask(Graphics g, Rectangle discRect)
+    private void DrawTask(Graphics g, Rectangle tileRect)
     {
         using var font = new Font("Segoe UI", 9f, FontStyle.Regular);
         var room = PanelWidth - Box - 12;
@@ -172,7 +191,7 @@ internal sealed class ReminderForm : Form
         var measured = g.MeasureString(text, font, room);
         var w = Math.Min(measured.Width + 26, room);
         var h = measured.Height + 16;
-        var rect = new RectangleF(discRect.X - 6 - w, (Box - h) / 2, w, h);
+        var rect = new RectangleF(tileRect.X - 6 - w, (Box - h) / 2, w, h);
 
         using var pill = new SolidBrush(Color.White);
         using var path = new GraphicsPath();

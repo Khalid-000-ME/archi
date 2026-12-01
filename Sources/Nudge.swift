@@ -1,6 +1,6 @@
 import AppKit
 
-/// The reminder: the Claude mark on the right edge of the screen, and, on the
+/// The reminder: archi's own mark on the right edge of the screen, and, on the
 /// beat, the task it is reminding you about.
 ///
 /// It is off screen by default. Every `interval`, if work is still open and the
@@ -304,112 +304,73 @@ private final class BubbleView: NSView {
 
 // MARK: - The mark
 
-/// The Claude mark animated the way it is on the web while Claude is thinking:
-/// the rays retract into a solid dot and bloom back out. There is no rotation.
+/// archi's mark, blinking in hard steps.
 ///
-/// The timing is taken frame by frame from the real animation and is
-/// deliberately asymmetric — a slow collapse, a fast bloom, then a hold at full
-/// size. That asymmetry is what gives it the stuttering, breathing quality; an
-/// even in-and-out reads as a dull pulse.
+/// The steps are sampled from a stuttering bloom: it does not glide between
+/// sizes, it jumps, and the jumping is what catches your eye. At rest it simply
+/// sits there at full size.
 private final class MarkView: NSView {
 
     var onClick: () -> Void = {}
 
-    private let plate = CALayer()
-    private let core = CALayer()
-    private let shape = CAShapeLayer()
+    private let tile = CALayer()
 
     private static let cycle: CFTimeInterval = 0.85
-    /// How many times it blooms each time the reminder speaks up.
+    /// How many times it blinks each time the reminder speaks up.
     private static let bursts = 3
-    /// How small the mark gets. At this scale its own centre is gone and only
-    /// the core dot is left, which is exactly what the real animation shows.
-    private static let minScale = 0.16
+
+    /// The sizes it snaps through: hold, draw in, a beat small, then back out.
+    private static let steps: [Double] = [
+        1.00, 1.00,
+        0.94, 0.87, 0.80, 0.74, 0.69, 0.66,
+        0.64, 0.64,
+        0.76, 0.88, 0.96,
+        1.00, 1.00,
+    ]
 
     init(side: CGFloat) {
         super.init(frame: NSRect(x: 0, y: 0, width: side, height: side))
         wantsLayer = true
         layer?.masksToBounds = false
 
-        let disc = Nudge.disc
-        let markSide = disc * 0.66
+        let mark = Nudge.disc
         let centre = CGPoint(x: side / 2, y: side / 2)
 
-        // A white disc behind the mark, so it reads clearly over any window or
-        // wallpaper it happens to be sitting on. It sits inside the window with
-        // room to spare, so its shadow is never clipped into a square.
-        plate.frame = CGRect(x: centre.x - disc / 2, y: centre.y - disc / 2, width: disc, height: disc)
-        plate.backgroundColor = NSColor.white.cgColor
-        plate.cornerRadius = disc / 2
-        plate.masksToBounds = false
-        plate.shadowColor = NSColor.black.cgColor
-        plate.shadowOpacity = 0.18
-        plate.shadowRadius = 6
-        plate.shadowOffset = CGSize(width: 0, height: -1)
-        layer?.addSublayer(plate)
-
-        // The dot the rays retract into.
-        let coreRadius = markSide * 0.12
-        core.bounds = CGRect(x: 0, y: 0, width: coreRadius * 2, height: coreRadius * 2)
-        core.cornerRadius = coreRadius
-        core.backgroundColor = ClaudeMark.color.cgColor
-        core.anchorPoint = CGPoint(x: 0.5, y: 0.5)
-        core.position = centre
-        layer?.addSublayer(core)
-
-        shape.path = ClaudeMark.path(side: markSide)
-        shape.fillColor = ClaudeMark.color.cgColor
-        shape.bounds = CGRect(x: 0, y: 0, width: markSide, height: markSide)
-        shape.anchorPoint = CGPoint(x: 0.5, y: 0.5)
-        shape.position = centre
-        shape.shouldRasterize = true
-        shape.rasterizationScale = 3
-        layer?.addSublayer(shape)
+        // The tile sits inside the window with room to spare, so its shadow is
+        // never clipped into a square.
+        tile.contents = ArchiMark.image(side: mark)
+        tile.bounds = CGRect(x: 0, y: 0, width: mark, height: mark)
+        tile.anchorPoint = CGPoint(x: 0.5, y: 0.5)
+        tile.position = centre
+        tile.shadowColor = NSColor.black.cgColor
+        tile.shadowOpacity = 0.3
+        tile.shadowRadius = 7
+        tile.shadowOffset = CGSize(width: 0, height: -2)
+        tile.masksToBounds = false
+        layer?.addSublayer(tile)
     }
 
     required init?(coder: NSCoder) { nil }
 
+    /// At rest the mark simply sits there. It is a marker that something is
+    /// open, not something that moves in the corner of your eye all day.
     func start() {
-        guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
-        shape.add(Self.bloom(from: 1.0, to: Self.minScale), forKey: "bloom")
-        // The dot shrinks too, but far less, so it never disappears.
-        core.add(Self.bloom(from: 1.0, to: 0.72), forKey: "bloom")
+        stop()
     }
 
     func stop() {
-        shape.removeAllAnimations()
-        core.removeAllAnimations()
+        tile.removeAllAnimations()
     }
 
-    /// The beat: bloom a few times, then settle back to being still.
+    /// The beat: blink a few times, then settle back to being still.
     func emphasize() {
         guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
-        shape.add(Self.bloom(from: 1.0, to: Self.minScale), forKey: "bloom")
-        // The dot shrinks too, but far less, so it never disappears.
-        core.add(Self.bloom(from: 1.0, to: 0.72), forKey: "bloom")
+        tile.add(Self.blink(), forKey: "blink")
     }
 
-    /// The steps the mark snaps through: hold open, collapse, a beat as a dot,
-    /// then a fast bloom back out. Sampled from the real animation, which does
-    /// not interpolate — it jumps from size to size on a slow clock, and that
-    /// is what gives it the stutter.
-    private static let scaleSteps: [Double] = [
-        1.00, 1.00,                                // hold open
-        0.86, 0.70, 0.55, 0.42, 0.30, 0.22,        // draw in
-        0.16, 0.16,                                // the beat as a dot
-        0.40, 0.68, 0.90,                          // bloom back out, fewer steps so it snaps
-        1.00, 1.00,                                // hold open
-    ]
-
-    /// full -> dot, in hard steps with no interpolation between them.
-    private static func bloom(from full: Double, to small: Double) -> CAKeyframeAnimation {
+    private static func blink() -> CAKeyframeAnimation {
         let a = CAKeyframeAnimation(keyPath: "transform.scale")
-        // Remap the step curve into this layer's own range, so the dot can
-        // shrink less than the mark does.
-        a.values = scaleSteps.map { step -> Double in
-            let t = (step - 0.16) / (1.0 - 0.16)
-            return small + (full - small) * t
-        }
+        a.values = steps
         a.calculationMode = .discrete   // snap between steps, never glide
         a.duration = cycle
         a.repeatCount = Float(bursts)

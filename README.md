@@ -34,9 +34,9 @@ elsewhere all leave it where it is; only the shortcut, Esc or the menu bar item
 put it away.
 
 Nothing sits on your screen between reminders. Every 5 minutes, if the queue
-still has something in it and the panel is tucked away, the Claude mark appears
-on the right edge, blinks three times in hard steps, shows the newest task
-beside it, and then waits for you before fading.
+still has something in it and the panel is tucked away, archi's mark appears on the
+right edge, blinks three times in hard steps, shows the newest task beside it,
+and then waits for you before fading.
 
 The countdown to fade runs only while you are actually at the machine, so a
 reminder is never spent on an empty chair. Step away and it holds; come back,
@@ -72,7 +72,7 @@ System Settings → General → Login Items → add it. It has no Dock icon.
 ## Windows
 
 `windows/` is the same app in C# (.NET 8, WinForms): same queue, same Alt+Space
-and Alt+Shift+Space, same reminder with the same stepped bloom, and the same
+and Alt+Shift+Space, same reminder with the same stepped blink, and the same
 refusals — no network code, no installer or service, no registry writes, no
 elevation (`asInvoker` in `app.manifest`), and no keyboard hook. The hotkey uses
 `RegisterHotKey` and presence uses `GetLastInputInfo`, which are the Windows
@@ -153,10 +153,13 @@ of a copy you move elsewhere; the app you build locally runs directly.
 | `Sources/Panel.swift` | the floating panel and its right-edge placement |
 | `Sources/QueueView.swift` | the UI |
 | `Sources/Nudge.swift` | the reminder and its animation |
-| `Sources/ClaudeMark.swift` | the mark's outline and a small SVG path parser |
 | `Sources/Store.swift` | the queue and its one JSON file |
 | `Sources/Theme.swift` | palette, fonts, the age label |
 | `Sources/Hotkey.swift` | the permission-free global shortcut |
 | `Resources/Archi.entitlements` | the sandbox, with no exceptions |
 
 Pure AppKit, no dependencies, no package manager, ~850 lines.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
