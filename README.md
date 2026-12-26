@@ -5,16 +5,24 @@
 <h1 align="center">archi</h1>
 
 <p align="center">
-  <a href="dist/archi-macos.zip?raw=1"><b>Download for macOS</b></a>
+  <a href="dist/archi.dmg?raw=1"><b>Download for macOS</b></a>
   &nbsp;·&nbsp;
   <a href="dist/archi.exe?raw=1"><b>Download for Windows</b></a>
 </p>
 
 <p align="center"><sub>
-  Unzip and move <code>archi.app</code> to Applications, or run <code>archi.exe</code>
-  (68&nbsp;MB, self-contained &mdash; nothing to install first).
-  Neither is signed by a registered developer, so the first launch needs
-  Control-click &rarr; Open on macOS, or <i>More info</i> &rarr; <i>Run anyway</i> on Windows.
+  macOS: open the .dmg and drag <code>archi.app</code> to Applications.
+  Windows: run <code>archi.exe</code> (68&nbsp;MB, self-contained &mdash; nothing to install first).
+</sub></p>
+
+<p align="center"><sub>
+  <b>First launch is blocked</b>, because these builds are signed ad hoc rather than by a
+  registered developer. On macOS, launch it once, dismiss the warning, then go to
+  System&nbsp;Settings &rarr; Privacy&nbsp;&amp;&nbsp;Security and press <i>Open Anyway</i> &mdash;
+  or run <code>xattr -dr com.apple.quarantine /Applications/archi.app</code> first and it
+  opens normally. On Windows, choose <i>More info</i> &rarr; <i>Run anyway</i>.
+  Only Developer ID signing and notarization remove the prompt, and that needs a paid
+  Apple account.
 </sub></p>
 
 ---

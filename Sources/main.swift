@@ -190,6 +190,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Away for longer than this counts as having left.
     private static let awayAfter: TimeInterval = 90
 
+    /// archi has no Dock icon, so opening it again from Finder or Launchpad
+    /// would otherwise look like nothing happened.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        showPanel()
+        return true
+    }
+
     @objc private func cameBack(_ note: Notification?) {
         guard Prefs.reminderEnabled, panel?.isVisible == false, !store.tasks.isEmpty else { return }
         if nudge?.isVisible == true {
